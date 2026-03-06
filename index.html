@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Suivi Congés & Récupérations — AQ 2026</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #f1f5f9; font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif; }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:translateY(0)} }
+    input:focus, select:focus { border-color:#2563eb !important; box-shadow:0 0 0 3px #2563eb18 !important; outline:none; }
+    button:hover { opacity:0.88; transform:translateY(-1px); }
+    tr:hover td { background:#f0f9ff !important; }
+    ::-webkit-scrollbar { height: 6px; width: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useMemo } = React;
+
+const MOIS = ["Jan","Fév","Mar","Avr","Mai","Jun","Jul","Aoû","Sep","Oct","Nov","Déc"];
+
+const initialEmployees = [
+  { id:1, nom:"Ahmed EL KATTACH",     dateEmbauche:null,         reste2025:24.2, reste2025Arrondi:24, droit2026:4.5, recuperations:6, recupConsomme:0 },
+  { id:2, nom:"Ibtissam AIT LAAMARI", dateEmbauche:"2023-12-01", reste2025:3.55, reste2025Arrondi:4,  droit2026:4.5, recuperations:3, recupConsomme:3 },
+  { id:3, nom:"Hajar ELMADANI",       dateEmbauche:null,         reste2025:4.2,  reste2025Arrondi:4,  droit2026:4.5, recuperations:5, recupConsomme:5 },
+  { id:4, nom:"Khadija ID ABDELLAH",  dateEmbauche:"2022-10-01", reste2025:2.05, reste2025Arrondi:2,  droit2026:4.5, recuperations:4, recupConsomme:2 },
+  { id:5, nom:"Malika ZOUKENNI",      dateEmbauche:"2023-06-01", reste2025:10.55,reste2025Arrondi:11, droit2026:4.5, recuperations:3, recupConsomme:0 },
+  { id:6, nom:"Soumia SARIH",         dateEmbauche:"2023-05-02", reste2025:19.55,reste2025Arrondi:20, droit2026:4.5, recuperations:8, recupConsomme:3 },
+  { id:7, nom:"Wiam EZZAGHWANY",      dateEmbauche:"2024-03-04", reste2025:0.55, reste2025Arrondi:1,  droit2026:4.5, recuperations:3, recupConsomme:2 },
+];
+
+const initialAbsences = [
+  { id:1, employeId:6, nom:"Soumia SARIH",         dateArret:"2026-01-08", dateReprise:"2026-01-09", moisArret:1, moisReprise:1, nbJours:1 },
+  { id:2, employeId:2, nom:"Ibtissam AIT LAAMARI", dateArret:"2026-01-19", dateReprise:"2026-01-22", moisArret:1, moisReprise:1, nbJours:3 },
+  { id:3, employeId:3, nom:"Hajar ELMADANI",        dateArret:"2026-01-26", dateReprise:"2026-02-02", moisArret:1, moisReprise:2, nbJours:5 },
+  { id:4, employeId:5, nom:"Malika ZOUKENNI",       dateArret:"2026-01-26", dateReprise:"2026-01-29", moisArret:1, moisReprise:1, nbJours:3 },
+  { id:5, employeId:5, nom:"Malika ZOUKENNI",       dateArret:"2026-02-04", dateReprise:"2026-02-05", moisArret:2, moisReprise:2, nbJours:1 },
+  { id:6, employeId:7, nom:"Wiam EZZAGHWANY",       dateArret:"2026-02-16", dateReprise:"2026-02-17", moisArret:2, moisReprise:2, nbJours:1 },
+  { id:7, employeId:6, nom:"Soumia SARIH",          dateArret:"2026-02-18", dateReprise:"2026-02-19", moisArret:2, moisReprise:2, nbJours:1 },
+  { id:8, employeId:4, nom:"Khadija ID ABDELLAH",   dateArret:"2026-03-03", dateReprise:"2026-03-04", moisArret:3, moisReprise:3, nbJours:1 },
+  { id:9, employeId:5, nom:"Malika ZOUKENNI",       dateArret:"2026-02-20", dateReprise:"2026-02-23", moisArret:2, moisReprise:2, nbJours:1 },
+];
+
+const JOURS_FERIES = [
+  {mois:"Janvier",  date:"01/01/2026"}, {mois:"Janvier",  date:"11/01/2026"},
+  {mois:"Janvier",  date:"14/01/2026"}, {mois:"Mars",     date:"19/03/2026"},
+  {mois:"Mai",      date:"01/05/2026"}, {mois:"Mai",      date:"28/05/2026"},
+  {mois:"Juin",     date:"16/06/2026"}, {mois:"Juillet",  date:"30/07/2026"},
+  {mois:"Août",     date:"14/08/2026"}, {mois:"Août",     date:"20/08/2026"},
+  {mois:"Août",     date:"21/08/2026"}, {mois:"Août",     date:"25/08/2026"},
+  {mois:"Octobre",  date:"30/10/2026"}, {mois:"Novembre", date:"06/11/2026"},
+  {mois:"Novembre", date:"18/11/2026"},
+];
+
+// Règle : lun–jeu = 1j | vendredi = 2j (ven+sam) | dim = 0
+function calcWorkDays(dateArret, dateReprise) {
+  if (!dateArret || !dateReprise) return 0;
+  const d1 = new Date(dateArret), d2 = new Date(dateReprise);
+  if (d2 <= d1) return 0;
+  let count = 0, cur = new Date(d1);
+  while (cur < d2) {
+    const day = cur.getDay();
+    if (day === 5) count += 2;
+    else if (day !== 0 && day !== 6) count += 1;
+    cur.setDate(cur.getDate() + 1);
+  }
+  return count;
+}
+
+function calcDetail(dateArret, dateReprise) {
+  if (!dateArret || !dateReprise) return null;
+  const d1 = new Date(dateArret), d2 = new Date(dateReprise);
+  if (d2 <= d1) return null;
+  let venCount = 0, normCount = 0, cur = new Date(d1);
+  while (cur < d2) {
+    const day = cur.getDay();
+    if (day === 5) venCount++;
+    else if (day !== 0 && day !== 6) normCount++;
+    cur.setDate(cur.getDate() + 1);
+  }
+  const parts = [];
+  if (normCount > 0) parts.push(`${normCount} jour(s) normal(aux)`);
+  if (venCount > 0) parts.push(`${venCount} vendredi(s) × 2 = ${venCount * 2} jours`);
+  return parts.join(" + ");
+}
+
+function Badge({ val, seuil = 5 }) {
+  const color  = val <= 0 ? "#dc2626" : val <= seuil ? "#d97706" : "#059669";
+  const bg     = val <= 0 ? "#fef2f2" : val <= seuil ? "#fffbeb" : "#f0fdf4";
+  const border = val <= 0 ? "#fecaca" : val <= seuil ? "#fde68a" : "#bbf7d0";
+  return <span style={{display:"inline-block",padding:"2px 10px",borderRadius:999,background:bg,color,fontWeight:700,fontSize:13,border:`1px solid ${border}`}}>{val}</span>;
+}
+
+function Tag({ children, color }) {
+  return <span style={{display:"inline-block",padding:"2px 10px",borderRadius:6,background:color+"18",color,fontWeight:600,fontSize:12,border:`1px solid ${color}33`}}>{children}</span>;
+}
+
+function App() {
+  const [employees, setEmployees] = useState(initialEmployees);
+  const [absences,  setAbsences]  = useState(initialAbsences);
+  const [view, setView]           = useState("tableau");
+  const [showFormAbs, setShowFormAbs] = useState(false);
+  const [showFormEmp, setShowFormEmp] = useState(false);
+  const [filterNom,  setFilterNom]  = useState("");
+  const [filterMois, setFilterMois] = useState("");
+  const [toast, setToast]           = useState(null);
+  const [editAbs, setEditAbs]       = useState(null);
+  const [formAbs, setFormAbs] = useState({ employeId:"", dateArret:"", dateReprise:"" });
+  const [formEmp, setFormEmp] = useState({ nom:"", dateEmbauche:"", reste2025:"", droit2026:4.5, recuperations:0 });
+
+  const showToast = (msg, type="success") => { setToast({msg,type}); setTimeout(()=>setToast(null), 3200); };
+
+  const computed = useMemo(() => employees.map(emp => {
+    const totalPris = absences.filter(a=>a.employeId===emp.id).reduce((s,a)=>s+a.nbJours,0);
+    const reste2026 = emp.reste2025Arrondi + emp.droit2026 + (emp.recuperations - emp.recupConsomme) - totalPris;
+    return {...emp, totalPris, reste2026};
+  }), [employees, absences]);
+
+  const filteredAbs = useMemo(() => absences.filter(a=>
+    (!filterNom  || a.employeId===parseInt(filterNom)) &&
+    (!filterMois || a.moisArret===parseInt(filterMois))
+  ), [absences, filterNom, filterMois]);
+
+  const prevJours  = formAbs.dateArret && formAbs.dateReprise ? calcWorkDays(formAbs.dateArret, formAbs.dateReprise) : null;
+  const prevDetail = formAbs.dateArret && formAbs.dateReprise ? calcDetail(formAbs.dateArret, formAbs.dateReprise) : null;
+
+  const stats = useMemo(()=>({
+    nb:    employees.length,
+    pris:  absences.reduce((s,a)=>s+a.nbJours,0),
+    moy:   (computed.reduce((s,e)=>s+e.reste2026,0)/employees.length).toFixed(1),
+    alerte:computed.filter(e=>e.reste2026<=3).length,
+  }),[employees,absences,computed]);
+
+  function saveAbsence() {
+    const emp = employees.find(e=>e.id===parseInt(formAbs.employeId));
+    if (!emp||!formAbs.dateArret||!formAbs.dateReprise){ showToast("Veuillez remplir tous les champs.","error"); return; }
+    const nbJours = calcWorkDays(formAbs.dateArret, formAbs.dateReprise);
+    if (nbJours<=0){ showToast("La date de reprise doit être après la date d'arrêt.","error"); return; }
+    const moisArret   = new Date(formAbs.dateArret).getMonth()+1;
+    const moisReprise = new Date(formAbs.dateReprise).getMonth()+1;
+    if (editAbs) {
+      setAbsences(prev=>prev.map(a=>a.id===editAbs.id?{...a,employeId:emp.id,nom:emp.nom,dateArret:formAbs.dateArret,dateReprise:formAbs.dateReprise,moisArret,moisReprise,nbJours}:a));
+      showToast("Absence modifiée avec succès."); setEditAbs(null);
+    } else {
+      const newId = Math.max(...absences.map(a=>a.id),0)+1;
+      setAbsences(prev=>[...prev,{id:newId,employeId:emp.id,nom:emp.nom,dateArret:formAbs.dateArret,dateReprise:formAbs.dateReprise,moisArret,moisReprise,nbJours}]);
+      showToast("Absence enregistrée avec succès.");
+    }
+    setFormAbs({employeId:"",dateArret:"",dateReprise:""}); setShowFormAbs(false);
+  }
+
+  function editAbsence(abs) {
+    setEditAbs(abs); setFormAbs({employeId:String(abs.employeId),dateArret:abs.dateArret,dateReprise:abs.dateReprise});
+    setShowFormAbs(true); setView("tableau"); window.scrollTo({top:0,behavior:"smooth"});
+  }
+
+  function saveEmploye() {
+    if (!formEmp.nom.trim()){ showToast("Le nom est requis.","error"); return; }
+    const newId = Math.max(...employees.map(e=>e.id),0)+1;
+    const r = parseFloat(formEmp.reste2025)||0;
+    setEmployees(prev=>[...prev,{id:newId,nom:formEmp.nom.trim(),dateEmbauche:formEmp.dateEmbauche||null,reste2025:r,reste2025Arrondi:Math.round(r),droit2026:parseFloat(formEmp.droit2026)||4.5,recuperations:parseFloat(formEmp.recuperations)||0,recupConsomme:0}]);
+    showToast(`${formEmp.nom} ajouté(e) avec succès.`);
+    setFormEmp({nom:"",dateEmbauche:"",reste2025:"",droit2026:4.5,recuperations:0}); setShowFormEmp(false);
+  }
+
+  /* ─── Couleurs ─── */
+  const C = {blue:"#2563eb",indigo:"#4f46e5",green:"#059669",amber:"#b45309",red:"#dc2626",gray:"#64748b",border:"#e2e8f0",muted:"#94a3b8",text:"#0f172a"};
+
+  /* ─── Styles ─── */
+  const S = {
+    app:      {minHeight:"100vh",background:"#f1f5f9",color:C.text,fontFamily:"inherit",paddingBottom:60},
+    hdr:      {background:"#fff",borderBottom:`1px solid ${C.border}`,padding:"14px 28px",display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:14,boxShadow:"0 1px 4px #00000008"},
+    logoBox:  {width:40,height:40,borderRadius:10,background:"linear-gradient(135deg,#2563eb,#4f46e5)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:20},
+    main:     {maxWidth:1300,margin:"0 auto",padding:"26px 20px"},
+    sgrid:    {display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:14,marginBottom:24},
+    scard:    (a)=>({background:"#fff",border:`1px solid ${C.border}`,borderRadius:14,padding:"18px 20px",borderTop:`3px solid ${a}`,boxShadow:"0 1px 3px #0000000a"}),
+    card:     {background:"#fff",border:`1px solid ${C.border}`,borderRadius:14,overflow:"hidden",marginBottom:18,boxShadow:"0 1px 3px #0000000a"},
+    chdr:     {padding:"13px 20px",borderBottom:`1px solid ${C.border}`,display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:10,background:"#f8fafc"},
+    table:    {width:"100%",borderCollapse:"collapse"},
+    th:       {padding:"10px 14px",textAlign:"left",fontSize:11,fontWeight:700,color:C.muted,textTransform:"uppercase",letterSpacing:"0.06em",borderBottom:`1px solid ${C.border}`,background:"#f8fafc",whiteSpace:"nowrap"},
+    td:       {padding:"12px 14px",borderBottom:"1px solid #f1f5f9",fontSize:14},
+    fgrid:    {display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))",gap:16,padding:"18px 20px 10px"},
+    factions: {padding:"13px 20px",borderTop:`1px solid ${C.border}`,display:"flex",gap:8,background:"#f8fafc"},
+    lbl:      {display:"block",fontSize:11,fontWeight:700,color:C.muted,marginBottom:5,textTransform:"uppercase",letterSpacing:"0.06em"},
+    inp:      {width:"100%",background:"#fff",border:`1px solid ${C.border}`,borderRadius:8,padding:"9px 12px",color:C.text,fontSize:14,fontFamily:"inherit"},
+    sel:      {width:"100%",background:"#fff",border:`1px solid ${C.border}`,borderRadius:8,padding:"9px 12px",color:C.text,fontSize:14,fontFamily:"inherit"},
+  };
+
+  function Btn({v="primary",children,onClick,style={}}) {
+    const base = {padding:"9px 18px",borderRadius:8,cursor:"pointer",fontFamily:"inherit",fontWeight:600,fontSize:13,transition:"all 0.15s",border:"none",...style};
+    const variants = {
+      primary: {background:"linear-gradient(135deg,#2563eb,#4f46e5)",color:"#fff",boxShadow:"0 2px 8px #2563eb2a"},
+      success: {background:"#f0fdf4",color:C.green,border:`1px solid #bbf7d0`},
+      danger:  {background:"#fef2f2",color:C.red,  border:`1px solid #fecaca`},
+      ghost:   {background:"#f1f5f9",color:C.gray, border:`1px solid ${C.border}`},
+    };
+    return <button style={{...base,...variants[v]}} onClick={onClick}>{children}</button>;
+  }
+
+  function NavBtn({k,label}) {
+    const active = view===k;
+    return <button onClick={()=>setView(k)} style={{padding:"8px 15px",borderRadius:8,cursor:"pointer",fontFamily:"inherit",fontWeight:600,fontSize:13,transition:"all 0.15s",background:active?"#eff6ff":"transparent",color:active?C.blue:C.gray,border:active?"1px solid #bfdbfe":`1px solid ${C.border}`}}>{label}</button>;
+  }
+
+  return (
+    <div style={S.app}>
+
+      {/* Toast */}
+      {toast && (
+        <div style={{position:"fixed",top:18,right:18,zIndex:9999,padding:"11px 18px",borderRadius:10,fontWeight:600,fontSize:14,boxShadow:"0 4px 20px #00000018",display:"flex",gap:8,alignItems:"center",animation:"fadeIn .25s",
+          background:toast.type==="error"?"#dc2626":toast.type==="warn"?"#d97706":"#059669",color:"#fff"}}>
+          {toast.type==="error"?"⚠️":toast.type==="warn"?"🗑️":"✅"} {toast.msg}
+        </div>
+      )}
+
+      {/* Header */}
+      <header style={S.hdr}>
+        <div style={{display:"flex",alignItems:"center",gap:12}}>
+          <div style={S.logoBox}>📋</div>
+          <div>
+            <div style={{fontSize:19,fontWeight:800,color:C.text,letterSpacing:"-0.4px"}}>Suivi Congés &amp; Récupérations</div>
+            <div style={{fontSize:11,color:C.muted,marginTop:1}}>Assurance Qualité · 2026</div>
+          </div>
+        </div>
+        <nav style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+          <NavBtn k="tableau"  label="📊 Tableau de bord"/>
+          <NavBtn k="absences" label="📅 Absences"/>
+          <NavBtn k="feries"   label="🗓️ Jours fériés"/>
+        </nav>
+      </header>
+
+      <main style={S.main}>
+
+        {/* Stats */}
+        <div style={S.sgrid}>
+          {[
+            {label:"Employés",           val:stats.nb,       accent:C.blue,   icon:"👥"},
+            {label:"Jours pris en 2026", val:stats.pris,     accent:C.indigo, icon:"📤"},
+            {label:"Solde moyen restant",val:stats.moy+" j", accent:C.green,  icon:"💼"},
+            {label:"Solde critique (≤3j)",val:stats.alerte,  accent:C.red,    icon:"⚠️"},
+          ].map(({label,val,accent,icon})=>(
+            <div key={label} style={S.scard(accent)}>
+              <div style={{fontSize:30,fontWeight:800,lineHeight:1.15,marginBottom:3,color:accent}}>{icon} {val}</div>
+              <div style={{fontSize:12,color:C.muted,fontWeight:500}}>{label}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* ═══ TABLEAU DE BORD ═══ */}
+        {view==="tableau" && (<>
+          <div style={{display:"flex",justifyContent:"flex-end",marginBottom:14,gap:8,flexWrap:"wrap"}}>
+            <Btn v="ghost"   onClick={()=>{setShowFormEmp(v=>!v);setShowFormAbs(false);}}>{showFormEmp?"✕ Fermer":"➕ Ajouter un employé"}</Btn>
+            <Btn v="primary" onClick={()=>{setShowFormAbs(v=>!v);setShowFormEmp(false);setEditAbs(null);setFormAbs({employeId:"",dateArret:"",dateReprise:""});}}>{showFormAbs?"✕ Fermer":"➕ Saisir une absence"}</Btn>
+          </div>
+
+          {/* Form employé */}
+          {showFormEmp && (
+            <div style={{...S.card,borderTop:`3px solid ${C.indigo}`,marginBottom:18}}>
+              <div style={S.chdr}><span style={{fontWeight:700,fontSize:15}}>Nouvel employé</span></div>
+              <div style={S.fgrid}>
+                {[["Nom complet *","text","nom"],["Date d'embauche","date","dateEmbauche"],["Reste congés 2025","number","reste2025"],["Droit 2026 (j)","number","droit2026"],["Récupérations totales","number","recuperations"]].map(([lbl,type,field])=>(
+                  <label key={field} style={{display:"block"}}>
+                    <span style={S.lbl}>{lbl}</span>
+                    <input type={type} style={S.inp} value={formEmp[field]} onChange={e=>setFormEmp(p=>({...p,[field]:e.target.value}))} placeholder={type==="number"?"0":""}/>
+                  </label>
+                ))}
+              </div>
+              <div style={S.factions}>
+                <Btn v="success" onClick={saveEmploye}>✅ Enregistrer</Btn>
+                <Btn v="ghost"   onClick={()=>setShowFormEmp(false)}>Annuler</Btn>
+              </div>
+            </div>
+          )}
+
+          {/* Form absence */}
+          {showFormAbs && (
+            <div style={{...S.card,borderTop:`3px solid ${C.blue}`,marginBottom:18}}>
+              <div style={S.chdr}><span style={{fontWeight:700,fontSize:15}}>{editAbs?"✏️ Modifier l'absence":"➕ Nouvelle absence"}</span></div>
+              <div style={S.fgrid}>
+                <label style={{display:"block"}}>
+                  <span style={S.lbl}>Employé *</span>
+                  <select style={S.sel} value={formAbs.employeId} onChange={e=>setFormAbs(p=>({...p,employeId:e.target.value}))}>
+                    <option value="">-- Sélectionner --</option>
+                    {employees.map(e=><option key={e.id} value={e.id}>{e.nom}</option>)}
+                  </select>
+                </label>
+                <label style={{display:"block"}}>
+                  <span style={S.lbl}>Date d'arrêt *</span>
+                  <input type="date" style={S.inp} value={formAbs.dateArret} onChange={e=>setFormAbs(p=>({...p,dateArret:e.target.value}))}/>
+                </label>
+                <label style={{display:"block"}}>
+                  <span style={S.lbl}>Date de reprise *</span>
+                  <input type="date" style={S.inp} value={formAbs.dateReprise} onChange={e=>setFormAbs(p=>({...p,dateReprise:e.target.value}))}/>
+                </label>
+                {prevJours!==null && prevJours>0 && (
+                  <div style={{display:"flex",flexDirection:"column",justifyContent:"center",gap:4,paddingTop:18}}>
+                    <span style={{background:"#eff6ff",color:C.blue,border:"1px solid #bfdbfe",borderRadius:8,padding:"8px 14px",fontWeight:700,fontSize:15}}>📅 {prevJours} jour(s) décompté(s)</span>
+                    {prevDetail && <span style={{fontSize:11,color:C.muted}}>{prevDetail}</span>}
+                  </div>
+                )}
+              </div>
+              <div style={{margin:"4px 20px 14px",background:"#fffbeb",border:"1px solid #fde68a",borderRadius:8,padding:"8px 14px",fontSize:12,color:C.amber}}>
+                ℹ️ <strong>Règle :</strong> Le vendredi est compté comme 2 jours (vendredi + samedi). Les dimanches ne sont pas décomptés.
+              </div>
+              <div style={S.factions}>
+                <Btn v="primary" onClick={saveAbsence}>{editAbs?"💾 Modifier":"✅ Enregistrer"}</Btn>
+                <Btn v="ghost"   onClick={()=>{setShowFormAbs(false);setEditAbs(null);}}>Annuler</Btn>
+              </div>
+            </div>
+          )}
+
+          {/* Tableau soldes */}
+          <div style={S.card}>
+            <div style={S.chdr}>
+              <span style={{fontWeight:700,fontSize:15}}>Soldes de congés 2026</span>
+              <span style={{fontSize:12,color:C.muted}}>Solde = Reste 2025 + Droit 2026 + Récup. restantes − Jours pris</span>
+            </div>
+            <div style={{overflowX:"auto"}}>
+              <table style={S.table}>
+                <thead><tr>{["Employé","Date embauche","Reste 2025","Droit 2026","Récup. restantes","Jours pris","Solde restant"].map(h=><th key={h} style={S.th}>{h}</th>)}</tr></thead>
+                <tbody>
+                  {computed.map((emp,i)=>(
+                    <tr key={emp.id} style={{background:i%2===0?"#fff":"#f8fafc"}}>
+                      <td style={{...S.td,fontWeight:600}}>{emp.nom}</td>
+                      <td style={{...S.td,color:C.muted}}>{emp.dateEmbauche?new Date(emp.dateEmbauche).toLocaleDateString("fr-FR"):"—"}</td>
+                      <td style={S.td}><Tag color="#4f46e5">{emp.reste2025Arrondi} j</Tag></td>
+                      <td style={S.td}><Tag color="#2563eb">{emp.droit2026} j</Tag></td>
+                      <td style={S.td}><Tag color="#d97706">{emp.recuperations-emp.recupConsomme} j</Tag></td>
+                      <td style={S.td}><Tag color="#dc2626">{emp.totalPris} j</Tag></td>
+                      <td style={S.td}><Badge val={emp.reste2026}/></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Grille mensuelle */}
+          <div style={S.card}>
+            <div style={S.chdr}><span style={{fontWeight:700,fontSize:15}}>Jours pris par mois</span></div>
+            <div style={{overflowX:"auto"}}>
+              <table style={S.table}>
+                <thead>
+                  <tr>
+                    <th style={S.th}>Employé</th>
+                    {MOIS.map(m=><th key={m} style={{...S.th,textAlign:"center"}}>{m}</th>)}
+                    <th style={{...S.th,textAlign:"center"}}>Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {computed.map((emp,i)=>{
+                    const bm={};
+                    absences.filter(a=>a.employeId===emp.id).forEach(a=>{bm[a.moisArret]=(bm[a.moisArret]||0)+a.nbJours;});
+                    return (
+                      <tr key={emp.id} style={{background:i%2===0?"#fff":"#f8fafc"}}>
+                        <td style={{...S.td,fontWeight:600}}>{emp.nom}</td>
+                        {MOIS.map((_,idx)=>{
+                          const v=bm[idx+1]||0;
+                          return <td key={idx} style={{...S.td,textAlign:"center"}}>{v>0?<Tag color="#2563eb">{v}</Tag>:<span style={{color:"#e2e8f0"}}>—</span>}</td>;
+                        })}
+                        <td style={{...S.td,textAlign:"center"}}><Badge val={emp.totalPris} seuil={-1}/></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>)}
+
+        {/* ═══ ABSENCES ═══ */}
+        {view==="absences" && (<>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14,flexWrap:"wrap",gap:10}}>
+            <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+              <select style={{...S.sel,width:210}} value={filterNom} onChange={e=>setFilterNom(e.target.value)}>
+                <option value="">Tous les employés</option>
+                {employees.map(e=><option key={e.id} value={e.id}>{e.nom}</option>)}
+              </select>
+              <select style={{...S.sel,width:140}} value={filterMois} onChange={e=>setFilterMois(e.target.value)}>
+                <option value="">Tous les mois</option>
+                {MOIS.map((m,i)=><option key={i} value={i+1}>{m}</option>)}
+              </select>
+            </div>
+            <Btn v="primary" onClick={()=>{setEditAbs(null);setFormAbs({employeId:"",dateArret:"",dateReprise:""});setShowFormAbs(true);setView("tableau");}}>➕ Saisir une absence</Btn>
+          </div>
+          <div style={S.card}>
+            <div style={S.chdr}>
+              <span style={{fontWeight:700,fontSize:15}}>Historique des absences</span>
+              <Tag color={C.blue}>{filteredAbs.length} entrée(s)</Tag>
+            </div>
+            <div style={{overflowX:"auto"}}>
+              <table style={S.table}>
+                <thead><tr>{["Employé","Date d'arrêt","Date de reprise","Mois","Jours","Actions"].map(h=><th key={h} style={S.th}>{h}</th>)}</tr></thead>
+                <tbody>
+                  {filteredAbs.length===0?(
+                    <tr><td colSpan={6} style={{...S.td,textAlign:"center",color:C.muted,padding:48}}>Aucune absence trouvée.</td></tr>
+                  ):[...filteredAbs].sort((a,b)=>new Date(b.dateArret)-new Date(a.dateArret)).map((abs,i)=>(
+                    <tr key={abs.id} style={{background:i%2===0?"#fff":"#f8fafc"}}>
+                      <td style={{...S.td,fontWeight:600}}>{abs.nom}</td>
+                      <td style={S.td}>{new Date(abs.dateArret).toLocaleDateString("fr-FR")}</td>
+                      <td style={S.td}>{new Date(abs.dateReprise).toLocaleDateString("fr-FR")}</td>
+                      <td style={S.td}><Tag color={C.indigo}>{MOIS[abs.moisArret-1]}</Tag></td>
+                      <td style={S.td}><Badge val={abs.nbJours} seuil={-1}/></td>
+                      <td style={S.td}>
+                        <div style={{display:"flex",gap:6}}>
+                          <Btn v="ghost"  onClick={()=>editAbsence(abs)} style={{padding:"5px 10px"}}>✏️</Btn>
+                          <Btn v="danger" onClick={()=>{setAbsences(prev=>prev.filter(a=>a.id!==abs.id));showToast("Absence supprimée.","warn");}} style={{padding:"5px 10px"}}>🗑️</Btn>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>)}
+
+        {/* ═══ JOURS FERIES ═══ */}
+        {view==="feries" && (
+          <div style={S.card}>
+            <div style={S.chdr}>
+              <span style={{fontWeight:700,fontSize:15}}>Jours fériés 2026 — Maroc</span>
+              <Tag color={C.amber}>{JOURS_FERIES.length} jours</Tag>
+            </div>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(180px,1fr))",gap:12,padding:20}}>
+              {JOURS_FERIES.map((f,i)=>(
+                <div key={i} style={{background:"#fffbeb",border:"1px solid #fde68a",borderRadius:10,padding:"14px 16px"}}>
+                  <div style={{fontSize:11,color:C.amber,fontWeight:700,marginBottom:4,textTransform:"uppercase"}}>{f.mois}</div>
+                  <div style={{fontWeight:800,color:C.text,fontSize:22}}>{f.date.split("/")[0]}</div>
+                  <div style={{fontSize:12,color:C.muted}}>{f.date}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+      </main>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
